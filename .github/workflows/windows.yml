@@ -99,7 +99,7 @@ jobs:
           sed -i '/dpiAware/d' res/manifest.xml
           pushd libs/portable
           pip3 install -r requirements.txt
-          python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/rustdesk.exe
+          python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/anaconda_remote.exe
           popd
           mkdir -p out
           mv target/release/rustdesk-portable-packer.exe "out/AnacondA_RemotE_${V}_install.exe"
@@ -107,7 +107,7 @@ jobs:
       - name: Prova di avvio
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath .\rustdesk\rustdesk.exe -PassThru
+          $p = Start-Process -FilePath .\rustdesk\anaconda_remote.exe -PassThru
           Start-Sleep 25
           $p.Refresh()
           if ($p.HasExited) { Write-Error "Il programma si e' chiuso: $($p.ExitCode)"; exit 1 }
@@ -117,7 +117,24 @@ jobs:
           $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
           [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
           $i.Save("$PWD\schermata.png")
-          Get-Process rustdesk -ErrorAction SilentlyContinue | Stop-Process -Force
+          Get-Process anaconda_remote -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Prova di installazione
+        shell: pwsh
+        run: |
+          $e = Get-ChildItem out\*_install.exe | Select-Object -First 1
+          Start-Process -FilePath $e.FullName -ArgumentList '--silent-install'
+          for ($n = 0; $n -lt 24; $n++) { Start-Sleep 5; $s = Get-Service AnacondA_RemotE -ErrorAction SilentlyContinue; if ($s -and $s.Status -eq 'Running') { break } }
+          $s | Format-List Name, Status, StartType
+          $d = "$env:ProgramFiles\AnacondA_RemotE"
+          Get-ChildItem $d | Format-Table Name, Length
+          (Get-Item "$d\anaconda_remote.exe").VersionInfo | Format-List FileDescription, ProductName, CompanyName, FileVersion
+          if (-not $s -or $s.Status -ne 'Running') { Write-Error "Servizio non attivo"; exit 1 }
+          Start-Process "$d\anaconda_remote.exe"; Start-Sleep 20
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $i.Save("$PWD\installata.png")
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
@@ -125,11 +142,12 @@ jobs:
           path: |
             out/*
             schermata.png
+            installata.png
           if-no-files-found: ignore
       - name: Pubblicazione
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "windows-$V" >/dev/null 2>&1 || gh release create "windows-$V" --target "$GITHUB_SHA" --prerelease --title "AnacondA_RemotE $V per Windows" --notes "Versione di prova. Basata su RustDesk 1.4.9, licenza AGPL-3.0."
-          gh release upload "windows-$V" out/* schermata.png --clobber
+          gh release view "windows-$V" >/dev/null 2>&1 || gh release create "windows-$V" --target "$GITHUB_SHA" --prerelease --title "AnacondA_RemotE $V per Windows" --notes "Versione di prova. Licenza AGPL-3.0: crediti e sorgenti nel progetto."
+          gh release upload "windows-$V" out/* --clobber

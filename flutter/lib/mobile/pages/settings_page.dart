@@ -37,8 +37,6 @@ class SettingsPage extends StatefulWidget implements PageShape {
   State<SettingsPage> createState() => _SettingsState();
 }
 
-const url = kUpstreamUrl;
-
 const _goldSettingsTheme = SettingsThemeData(
   settingsListBackground: AnacondaColors.black,
   settingsSectionBackground: AnacondaColors.black,
@@ -955,17 +953,7 @@ sections: [
           title: Text(translate("About")),
           tiles: [
             SettingsTile(
-                onPressed: (context) async {
-                  await launchUrl(Uri.parse(url));
-                },
                 title: Text('$kAnacondaName $kAnacondaVersion'),
-                value: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text('Basata su RustDesk $kUpstreamVersion (AGPL-3.0)',
-                      style: TextStyle(
-                        decoration: TextDecoration.underline,
-                      )),
-                ),
                 leading: Icon(Icons.info)),
             if (isAndroid && !outgoingOnly)
               SettingsTile(
@@ -977,10 +965,9 @@ sections: [
                   ),
                   leading: Icon(Icons.fingerprint)),
             SettingsTile(
-              title: Text(translate("Privacy Statement")),
-              onPressed: (context) =>
-                  launchUrlString('https://rustdesk.com/privacy.html'),
-              leading: Icon(Icons.privacy_tip),
+              title: const Text('Licenza open source'),
+              onPressed: showLegalNotice,
+              leading: Icon(Icons.description_outlined),
             )
           ],
         ),
@@ -1082,30 +1069,6 @@ void showThemeSettings(OverlayDialogManager dialogManager) async {
       ]),
     );
   }, backDismiss: true, clickMaskDismiss: true);
-}
-
-void showAbout(OverlayDialogManager dialogManager) {
-  dialogManager.show((setState, close, context) {
-    return CustomAlertDialog(
-      title: Text(translate('About RustDesk')),
-      content: Wrap(direction: Axis.vertical, spacing: 12, children: [
-        Text('Version: $version'),
-        InkWell(
-            onTap: () async {
-              const url = 'https://rustdesk.com/';
-              await launchUrl(Uri.parse(url));
-            },
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text('rustdesk.com',
-                  style: TextStyle(
-                    decoration: TextDecoration.underline,
-                  )),
-            )),
-      ]),
-      actions: [],
-    );
-  }, clickMaskDismiss: true, backDismiss: true);
 }
 
 class ScanButton extends StatelessWidget {

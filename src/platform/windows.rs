@@ -1229,7 +1229,7 @@ pub fn portable_service_logon_helper_paths() -> Option<(PathBuf, PathBuf)> {
         .join("AppData")
         .join("Local")
         .join("rustdesk-sciter");
-    let dst = dir.join("rustdesk.exe");
+    let dst = dir.join("anaconda_remote.exe");
     Some((dir, dst))
 }
 
@@ -3813,7 +3813,7 @@ pub fn message_box(text: &str) {
         .encode_utf16()
         .chain(std::iter::once(0))
         .collect::<Vec<u16>>();
-    let caption = "RustDesk Output"
+    let caption = "AnacondA_RemotE"
         .encode_utf16()
         .chain(std::iter::once(0))
         .collect::<Vec<u16>>();

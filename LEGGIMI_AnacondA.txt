@@ -1,4 +1,4 @@
-AnacondA_RemotE 1.0.1 - versione modificata di RustDesk 1.4.9 (dicembre 2026)
+AnacondA_RemotE 1.0.2 - versione modificata di RustDesk 1.4.9 (dicembre 2026)
 Originale: https://github.com/rustdesk/rustdesk - Licenza AGPL-3.0 (file LICENCE).
 Modifiche: nome, versione, icona, tema nero e oro, solo controllo del PC dal telefono,
 senza account, rubrica e gruppi, avviso aggiornamenti ufficiali disattivato, bridge Dart rigenerato.
