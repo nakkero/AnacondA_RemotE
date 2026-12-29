@@ -29,23 +29,25 @@ jobs:
       - uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0 # v2.0.9
         with:
           version: ${{ env.LLVM_VERSION }}
-      - uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          architecture: x64
+      - name: Flutter
+        run: |
+          curl.exe -fsSLo flutter.zip "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_${{ env.FLUTTER_VERSION }}-stable.zip"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          7z x flutter.zip -oC:\ -y | Select-Object -Last 3
+          Remove-Item flutter.zip
+          git config --global --add safe.directory C:/flutter
+          "C:\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
       - name: Motore Flutter di RustDesk
         run: |
           flutter precache --windows
           Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
           Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release
-          mv -Force windows-x64-release/* C:/hostedtoolcache/windows/flutter/stable-${{ env.FLUTTER_VERSION }}-x64/bin/cache/artifacts/engine/windows-x64-release/
+          mv -Force windows-x64-release/* C:/flutter/bin/cache/artifacts/engine/windows-x64-release/
       - name: Patch Flutter
         shell: bash
         run: |
-          cp .github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff $(dirname $(dirname $(which flutter)))
-          cd $(dirname $(dirname $(which flutter)))
-          git apply flutter_3.24.4_dropdown_menu_enableFilter.diff
+          cp .github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff /c/flutter/p.diff
+          cd /c/flutter && git apply p.diff
       - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
         with:
           toolchain: ${{ env.RUST_VERSION }}
