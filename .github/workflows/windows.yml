@@ -1,0 +1,118 @@
+name: AnacondA_RemotE per Windows
+on:
+  push:
+    branches: [versione-windows]
+    paths-ignore: ['**.md', 'LEGGIMI_AnacondA.txt']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: windows
+  cancel-in-progress: true
+env:
+  LLVM_VERSION: "15.0.6"
+  FLUTTER_VERSION: "3.24.5"
+  RUST_VERSION: "1.75"
+  VCPKG_BINARY_SOURCES: "clear;x-gha,readwrite"
+  VCPKG_COMMIT_ID: "120deac3062162151622ca4860575a33844ba10b"
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    steps:
+      - uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410 # v6
+        with:
+          script: |
+            core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
+            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0 # v2.0.9
+        with:
+          version: ${{ env.LLVM_VERSION }}
+      - uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          architecture: x64
+      - name: Motore Flutter di RustDesk
+        run: |
+          flutter precache --windows
+          Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
+          Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release
+          mv -Force windows-x64-release/* C:/hostedtoolcache/windows/flutter/stable-${{ env.FLUTTER_VERSION }}-x64/bin/cache/artifacts/engine/windows-x64-release/
+      - name: Patch Flutter
+        shell: bash
+        run: |
+          cp .github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff $(dirname $(dirname $(which flutter)))
+          cd $(dirname $(dirname $(which flutter)))
+          git apply flutter_3.24.4_dropdown_menu_enableFilter.diff
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt
+      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+        with:
+          prefix-key: windows-2022
+      - uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11
+        with:
+          vcpkgDirectory: C:\vcpkg
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
+          doNotCache: false
+      - name: Librerie video e audio (vcpkg)
+        shell: bash
+        env:
+          VCPKG_DEFAULT_HOST_TRIPLET: x64-windows-static
+        run: |
+          if ! $VCPKG_ROOT/vcpkg install --triplet x64-windows-static --x-install-root="$VCPKG_ROOT/installed"; then
+            find "${VCPKG_ROOT}/buildtrees" -name "*.log" -size +0 | while read -r f; do echo "== $f"; tail -n 40 "$f"; done
+            exit 1
+          fi
+      - name: Compilazione
+        run: |
+          python3 .\build.py --portable --flutter --skip-portable-pack --hwcodec --vram
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          mv ./flutter/build/windows/x64/runner/Release ./rustdesk
+      - name: Creazione di un unico exe
+        shell: bash
+        run: |
+          V=$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' flutter/pubspec.yaml)
+          echo "V=$V" >> $GITHUB_ENV
+          r=$(find flutter/build -name Runner.res | head -1); [ -n "$r" ] && cp "$r" libs/portable/Runner.res || true
+          sed -i '/dpiAware/d' res/manifest.xml
+          pushd libs/portable
+          pip3 install -r requirements.txt
+          python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/rustdesk.exe
+          popd
+          mkdir -p out
+          mv target/release/rustdesk-portable-packer.exe "out/AnacondA_RemotE_${V}_install.exe"
+          (cd out && sha256sum *.exe | tee SHA256.txt)
+      - name: Prova di avvio
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .\rustdesk\rustdesk.exe -PassThru
+          Start-Sleep 25
+          $p.Refresh()
+          if ($p.HasExited) { Write-Error "Il programma si e' chiuso: $($p.ExitCode)"; exit 1 }
+          Write-Host "Titolo: $($p.MainWindowTitle)"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $i.Save("$PWD\schermata.png")
+          Get-Process rustdesk -ErrorAction SilentlyContinue | Stop-Process -Force
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: AnacondA_RemotE-Windows
+          path: |
+            out/*
+            schermata.png
+          if-no-files-found: ignore
+      - name: Pubblicazione
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "windows-$V" >/dev/null 2>&1 || gh release create "windows-$V" --target "$GITHUB_SHA" --prerelease --title "AnacondA_RemotE $V per Windows" --notes "Versione di prova. Basata su RustDesk 1.4.9, licenza AGPL-3.0."
+          gh release upload "windows-$V" out/* schermata.png --clobber

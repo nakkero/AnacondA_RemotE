@@ -1,0 +1,12 @@
+AnacondA_RemotE 1.0.1 - versione modificata di RustDesk 1.4.9 (dicembre 2026)
+Originale: https://github.com/rustdesk/rustdesk - Licenza AGPL-3.0 (file LICENCE).
+Modifiche: nome, versione, icona, tema nero e oro, solo controllo del PC dal telefono,
+senza account, rubrica e gruppi, avviso aggiornamenti ufficiali disattivato, bridge Dart rigenerato.
+Compilazione: librustdesk.so e libc++_shared.so presi dall'APK F-Droid 1.4.9 (stesso codice Rust,
+non modificato) e copiati in flutter/android/app/src/main/jniLibs/<abi>/;
+Flutter 3.24.5 con la patch in .github/patches, JDK 17, poi flutter build apk --release --split-per-abi.
+Firma: flutter/android/key.properties (non incluso) che punta al file .jks.
+
+Versione Windows: compilata da GitHub Actions (.github/workflows/windows.yml). Nome, icona e tema
+modificati; hbb_common incluso direttamente (commit 7e1c392c) con il solo nome dell'app cambiato.
+Non inclusi: driver stampante, monitor virtuale e modulo per la modalita' privacy.

@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">AnacondA_RemotE 1.0.1</string>
+    <string name="accessibility_service_description">Allow other devices to control your phone using virtual touch, when AnacondA_RemotE screen sharing is established</string>
+</resources>
